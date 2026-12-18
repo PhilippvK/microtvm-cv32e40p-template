@@ -41,10 +41,13 @@ class Handler(server.ProjectAPIHandler):
         return server.ServerInfo("cv32e40p", not MLF.exists(), str(MLF), OPTIONS)
 
     def generate_project(self, model_library_format_path, standalone_crt_dir, project_dir, options):
-        bench = HERE.parents[1] / "benchmarks/cv32e40p"
         project_dir.mkdir(parents=True)
         for name in (
             "Makefile",
+            "start.S",
+            "firmware.ld",
+            "kernels.S",
+            "scalar.h",
             "platform.c",
             "corev_update.c",
             "corev.h",
@@ -52,8 +55,6 @@ class Handler(server.ProjectAPIHandler):
             "microtvm_api_server.py",
         ):
             shutil.copy2(HERE / name, project_dir)
-        for name in ("start.S", "firmware.ld", "kernels.S", "scalar.h"):
-            shutil.copy2(bench / name, project_dir)
         shutil.copy2(model_library_format_path, project_dir / "model.tar")
         with tarfile.open(model_library_format_path) as archive:
             for member in archive:
@@ -70,7 +71,7 @@ class Handler(server.ProjectAPIHandler):
         settings = {
             "simulator": options.get("simulator")
             or os.getenv("CV32_SIMULATOR")
-            or str(bench / "build/obj/Vcv32e40p_top"),
+            or str(HERE.parent / "build/obj/Vcv32e40p_top"),
             "gcc_prefix": options.get("gcc_prefix")
             or os.getenv("CV32_GCC_PREFIX", "riscv32-unknown-elf-"),
             "corev_prefix": options.get("corev_prefix")
