@@ -19,6 +19,11 @@ OPTIONS = [
         ("simulator", "Path to the prebuilt Vcv32e40p_top on the worker."),
         ("gcc_prefix", "RV32 bare-metal GCC/newlib executable prefix."),
         ("corev_prefix", "CORE-V assembler executable prefix."),
+        ("model_clang", "Clang executable for generated model sources. Default uses GCC."),
+        ("model_opt", "Model optimization level (0, 1, 2, 3, s or z). Default s."),
+        ("model_isa", "Model ISA (rv32im, xcorev_nosimd or xcorev). Default rv32im."),
+        ("model_custom_unroll", "Use the Seal5 Clang unroll policy (true or false)."),
+        ("model_selector", "Clang instruction selector (dag or gisel)."),
         ("serial_number", "Tracker worker key supplied by the microTVM loader."),
     )
 ]
@@ -68,7 +73,36 @@ class Handler(server.ProjectAPIHandler):
                 archive.extract(member, project_dir / "model")
         for part in ("src", "include"):
             shutil.copytree(standalone_crt_dir / part, project_dir / "crt" / part)
+        # LLVM MLFs already contain target objects. Applying C compiler options
+        # here would only change the harness or silently ignore the request.
+        host = project_dir / "model" / "codegen" / "host"
+        precompiled = any((host / "lib").glob("*.o")) and not any((host / "src").glob("*.c*"))
+        if precompiled and any(options.get(key) is not None for key in
+                               ("model_clang", "model_isa", "model_selector", "model_opt", "model_custom_unroll")):
+            raise ValueError("Configure LLVM object generation in TVM, without C model compiler options")
+        clang = options.get("model_clang")
+        opt = options.get("model_opt") or "s"
+        isa = options.get("model_isa") or "rv32im"
+        selector = options.get("model_selector")
+        custom = options.get("model_custom_unroll")
+        if custom is not None and (not clang or custom not in ("true", "false")):
+            raise ValueError("model_custom_unroll requires model_clang and true or false")
+        if opt not in ("0", "1", "2", "3", "s", "z") or isa not in ("rv32im", "xcorev_nosimd", "xcorev"):
+            raise ValueError("Invalid model_opt or model_isa")
+        if selector not in (None, "dag", "gisel") or (not clang and (selector or isa != "rv32im")):
+            raise ValueError("Select dag or gisel with model_clang, which is also required for CORE-V")
+        if clang:
+            clang = shutil.which(clang)
+            if not clang:
+                raise ValueError("Cannot find model_clang executable")
+            clang = str(Path(clang).absolute())
         settings = {
+            "precompiled": precompiled,
+            "model_clang": clang,
+            "model_opt": None if precompiled else opt,
+            "model_isa": None if precompiled else isa,
+            "model_custom_unroll": custom,
+            "model_selector": (selector or "dag") if clang else None,
             "simulator": options.get("simulator")
             or os.getenv("CV32_SIMULATOR")
             or str(HERE.parent / "build/obj/Vcv32e40p_top"),
@@ -87,6 +121,11 @@ class Handler(server.ProjectAPIHandler):
             "firmware.bin",
             "GCC_PREFIX=" + settings["gcc_prefix"],
             "COREV_PREFIX=" + settings["corev_prefix"],
+            "MODEL_OPT=" + (settings["model_opt"] or ""),
+            "MODEL_ISA=" + (settings["model_isa"] or ""),
+            "MODEL_CLANG=" + (settings["model_clang"] or ""),
+            "MODEL_CUSTOM_UNROLL=" + (settings.get("model_custom_unroll") or "false"),
+            "MODEL_SELECTOR=" + (settings["model_selector"] or ""),
         ]
         result = subprocess.run(
             command,

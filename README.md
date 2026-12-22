@@ -36,6 +36,25 @@ with micro.Session(project.transport()) as session:
 
 The simulator defaults to `build/obj/Vcv32e40p_top` in this checkout. Use `CV32_SIMULATOR` for another executable. The Project API also accepts `gcc_prefix`, `corev_prefix` and `simulator` options. Worker processes can share the simulator executable and use separate generated project directories. The RPC firmware uses 4 MiB of simulated RAM and reports target cycles at a nominal 100 MHz.
 
+### Generated model compiler
+
+Project generation accepts `model_opt` (`0`, `1`, `2`, `3`, `s`, or `z`, subject to compiler support).
+The default is GCC with `-Os`. To compile generated C sources using Clang,
+set `model_clang` to its executable path. Select `model_isa=rv32im`,
+`model_isa=xcorev_nosimd` or `model_isa=xcorev` and `model_selector=dag` or
+`model_selector=gisel`. Both Seal5 configurations enable xcorevalu, xcorevmac,
+xcorevbitmanip, xcorevmem and xcorevbi. Only `xcorev` adds xcorevsimd.
+For a Seal5 Clang build, `model_custom_unroll=true` passes the target feature
+`+no-default-unroll` to the generated model sources. The default leaves
+Clang's unroll policy unchanged. For precompiled LLVM objects, set target
+features in TVM and omit the model compiler options.
+Clang uses the GCC sysroot and enables unaligned scalar accesses. GlobalISel
+permits fallback with a warning. The CRT and harness still use RV32IM GCC
+with `-Os`. The GCC and CORE-V binutils prefixes are required in all cases.
+Use identical options for candidate projects and the final firmware build.
+The generated project stores options in `settings.json` and captures the
+default non-verbose make output in `build.log`.
+
 ### LLVM objects and graph execution
 
 MLF archives can contain RV32IM/ILP32 objects in `codegen/host/lib`.
