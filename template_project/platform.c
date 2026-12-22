@@ -3,6 +3,9 @@
 #include <tvm/runtime/crt/platform.h>
 #include <tvm/runtime/crt/page_allocator.h>
 #include <tvm/runtime/crt/microtvm_rpc_server.h>
+#ifdef CV32_GRAPH_EXECUTOR
+#include <tvm/runtime/crt/graph_executor_module.h>
+#endif
 
 #define MMIO(addr) (*(volatile uint32_t *)(addr))
 static uint8_t arena[2 * 1024 * 1024] __attribute__((aligned(16)));
@@ -66,6 +69,9 @@ static ssize_t transmit(void *ctx, const uint8_t *src, size_t n) {
 int bench(void) {
     if (TVMPlatformInitialize()) return 1;
     microtvm_rpc_server_t server = MicroTVMRpcServerInit(transmit, NULL);
+#ifdef CV32_GRAPH_EXECUTOR
+    if (TVMGraphExecutorModule_Register()) return 1;
+#endif
     for (;;) {
         uint8_t byte = MMIO(0x1000000c);
         uint8_t *p = &byte;

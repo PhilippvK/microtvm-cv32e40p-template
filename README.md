@@ -35,3 +35,13 @@ with micro.Session(project.transport()) as session:
 ```
 
 The simulator defaults to `build/obj/Vcv32e40p_top` in this checkout. Use `CV32_SIMULATOR` for another executable. The Project API also accepts `gcc_prefix`, `corev_prefix` and `simulator` options. Worker processes can share the simulator executable and use separate generated project directories. The RPC firmware uses 4 MiB of simulated RAM and reports target cycles at a nominal 100 MHz.
+
+### LLVM objects and graph execution
+
+MLF archives can contain RV32IM/ILP32 objects in `codegen/host/lib`.
+For these projects, configure the compiler and target features in TVM
+and omit the C model compiler options. The template links the supplied
+objects with the same bare-metal runtime used for C projects. Graph
+packages include the CRT Graph executor for remote execution, with a
+32 KiB RPC packet limit. Use linked parameters to avoid transferring
+large weight tensors over the simulator transport.

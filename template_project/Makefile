@@ -2,13 +2,20 @@
 CRT := crt/src/runtime/crt
 RUNTIME := $(foreach lib,common memory aot_executor aot_executor_module microtvm_rpc_common microtvm_rpc_server,$(wildcard $(CRT)/$(lib)/*.c $(CRT)/$(lib)/*.cc))
 MODEL := $(wildcard model/codegen/host/src/*.c model/codegen/host/src/*.cc)
-ifeq ($(strip $(MODEL)),)
-$(error Expected C-target MLF sources in model/codegen/host/src)
+MODEL_OBJS := $(wildcard model/codegen/host/lib/*.o)
+ifeq ($(strip $(MODEL) $(MODEL_OBJS)),)
+$(error Expected C sources or LLVM objects in model/codegen/host)
+endif
+ifneq ($(wildcard model/executor-config/graph/*.graph),)
+RUNTIME += $(wildcard $(CRT)/graph_executor/*.c $(CRT)/graph_executor_module/*.c)
+CPPFLAGS += -DCV32_GRAPH_EXECUTOR
 endif
 SOURCES := $(RUNTIME) $(MODEL) platform.c corev_update.c start.S
-OBJECTS := $(addsuffix .o,$(SOURCES))
+OBJECTS := $(addsuffix .o,$(SOURCES)) $(MODEL_OBJS)
 ARCH := -march=rv32im -mabi=ilp32
-CPPFLAGS := -I. -Icrt/include -Imodel/codegen/host/include
+CPPFLAGS += -I. -Icrt/include -Imodel/codegen/host/include
+$(filter model/%,$(OBJECTS)): CPPFLAGS += -include corev.h
+FLAGS := -I. -Icrt/include -Imodel/codegen/host/include
 $(filter model/%,$(OBJECTS)): CPPFLAGS += -include corev.h
 FLAGS := -MMD -MP $(ARCH) -Os -g -mno-relax -msmall-data-limit=0 -ffunction-sections -fdata-sections -fwrapv
 GCC_PREFIX ?= riscv32-unknown-elf-
