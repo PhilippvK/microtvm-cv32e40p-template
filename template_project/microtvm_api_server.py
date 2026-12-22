@@ -134,6 +134,8 @@ class Handler(server.ProjectAPIHandler):
             stderr=subprocess.STDOUT,
             text=True,
         )
+        if result.stdout is not None:
+            (HERE / "build.log").write_text(result.stdout)
         if result.returncode:
             raise RuntimeError(result.stdout or f"Firmware build exited with {result.returncode}")
 
@@ -158,7 +160,9 @@ class Handler(server.ProjectAPIHandler):
         if not select.select([self.process.stdout], [], [], 120)[0]:
             self.close_transport()
             raise server.IoTimeoutError("CV32 CRT startup timed out")
-        return server.TransportTimeouts(1, 15, 120)
+        # Benchmark RPCs include the warmup and timed inferences.
+        timeout = int(os.environ.get("CV32_RPC_TIMEOUT_SEC", "120"))
+        return server.TransportTimeouts(1, 15, timeout)
 
     def read_transport(self, n, timeout_sec):
         return server.read_with_timeout(self.process.stdout.fileno(), n, timeout_sec)

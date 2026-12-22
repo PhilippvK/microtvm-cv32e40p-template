@@ -64,3 +64,6 @@ objects with the same bare-metal runtime used for C projects. Graph
 packages include the CRT Graph executor for remote execution, with a
 32 KiB RPC packet limit. Use linked parameters to avoid transferring
 large weight tensors over the simulator transport.
+
+Set `CV32_RPC_TIMEOUT_SEC` to extend the established RPC session timeout for
+long simulator benchmarks. The default is 120 seconds.
