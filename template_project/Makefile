@@ -37,6 +37,9 @@ endif
 MODEL_SYSROOT := $(shell $(GCC_PREFIX)gcc -print-sysroot)
 MODEL_FLAGS += --target=riscv32-unknown-elf --sysroot=$(MODEL_SYSROOT) -isystem $(MODEL_SYSROOT)/include \
                -march=$(MODEL_MARCH) -mno-scalar-strict-align
+ifeq ($(MODEL_SPEED_TUNING),true)
+MODEL_FLAGS += -mllvm -riscv-cv32e40p-speed-tuning
+endif
 ifeq ($(MODEL_CUSTOM_UNROLL),true)
 MODEL_FLAGS += -Xclang -target-feature -Xclang +no-default-unroll
 endif

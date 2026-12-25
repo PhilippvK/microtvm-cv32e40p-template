@@ -22,6 +22,7 @@ OPTIONS = [
         ("model_clang", "Clang executable for generated model sources. Default uses GCC."),
         ("model_opt", "Model optimization level (0, 1, 2, 3, s or z). Default s."),
         ("model_isa", "Model ISA (rv32im, xcorev_nosimd or xcorev). Default rv32im."),
+        ("model_speed_tuning", "Enable the CV32E40P LLVM speed policy (true or false)."),
         ("model_custom_unroll", "Use the Seal5 Clang unroll policy (true or false)."),
         ("model_selector", "Clang instruction selector (dag or gisel)."),
         ("serial_number", "Tracker worker key supplied by the microTVM loader."),
@@ -78,12 +79,15 @@ class Handler(server.ProjectAPIHandler):
         host = project_dir / "model" / "codegen" / "host"
         precompiled = any((host / "lib").glob("*.o")) and not any((host / "src").glob("*.c*"))
         if precompiled and any(options.get(key) is not None for key in
-                               ("model_clang", "model_isa", "model_selector", "model_opt", "model_custom_unroll")):
+                               ("model_clang", "model_isa", "model_selector", "model_opt", "model_custom_unroll", "model_speed_tuning")):
             raise ValueError("Configure LLVM object generation in TVM, without C model compiler options")
         clang = options.get("model_clang")
         opt = options.get("model_opt") or "s"
         isa = options.get("model_isa") or "rv32im"
         selector = options.get("model_selector")
+        speed = options.get("model_speed_tuning")
+        if speed not in (None, "true", "false") or (speed == "true" and (not clang or options.get("model_isa") != "xcorev")):
+            raise ValueError("model_speed_tuning requires CORE-V SIMD Clang")
         custom = options.get("model_custom_unroll")
         if custom is not None and (not clang or custom not in ("true", "false")):
             raise ValueError("model_custom_unroll requires model_clang and true or false")
@@ -102,6 +106,7 @@ class Handler(server.ProjectAPIHandler):
             "model_opt": None if precompiled else opt,
             "model_isa": None if precompiled else isa,
             "model_custom_unroll": custom,
+            "model_speed_tuning": speed,
             "model_selector": (selector or "dag") if clang else None,
             "simulator": options.get("simulator")
             or os.getenv("CV32_SIMULATOR")
@@ -124,6 +129,7 @@ class Handler(server.ProjectAPIHandler):
             "MODEL_OPT=" + (settings["model_opt"] or ""),
             "MODEL_ISA=" + (settings["model_isa"] or ""),
             "MODEL_CLANG=" + (settings["model_clang"] or ""),
+            "MODEL_SPEED_TUNING=" + (settings.get("model_speed_tuning") or "false"),
             "MODEL_CUSTOM_UNROLL=" + (settings.get("model_custom_unroll") or "false"),
             "MODEL_SELECTOR=" + (settings["model_selector"] or ""),
         ]
